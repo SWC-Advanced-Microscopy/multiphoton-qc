@@ -44,8 +44,7 @@ function varargout = lens_paper(fname,aveBy)
     nChansSaved = length(metadata.channelSave);
 
     % Trick to slice fullstack with multiple PMTs
-    h = sibridge.readTifHeader(fname);
-    nPMTs = length(h.gains);
+    nPMTs = length(metadata.gains);
     savedPMTs = 1:min(nChansSaved,nPMTs);
 
     figHandles = gobjects(1,length(savedPMTs));
@@ -111,9 +110,9 @@ function varargout = lens_paper(fname,aveBy)
             out(kk).laser_power_in_mw = mpqc.report.laser_power_from_fname(fname);
             out(kk).laser_wavelength_in_nm = mpqc.report.laser_wavelength_from_fname(fname);
 
-            out(kk).PMT_gain_in_V = h.gains(pmt);
-            out(kk).input_range = h.channelsInputRanges{pmt};
-            out(kk).PMT_name = h.names{pmt};
+            out(kk).PMT_gain_in_V = metadata.gains(pmt);
+            out(kk).input_range = metadata.channelsInputRanges{pmt};
+            out(kk).PMT_name = metadata.names{pmt};
             out(kk).channel = selectedChan;
             out(kk).nChans = length(savedPMTs);
             out(kk).image_size = size(im_mu);
