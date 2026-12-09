@@ -121,5 +121,5 @@ function response = parseResponse(promptString,default)
         else
             response = str2num(response);
         end
-   end
+    end
 

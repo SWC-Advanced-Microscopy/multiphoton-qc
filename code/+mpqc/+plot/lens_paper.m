@@ -21,8 +21,6 @@ function varargout = lens_paper(fname,aveBy)
     %
     % Rob Campbell, SWC AMF, initial commit 2022
 
-
-
     % bring up a file picker UI if the user did not input a file
     if nargin<1 || isempty(fname)
         [t_file, t_path] = uigetfile('*.tif', 'Select a file');
@@ -72,14 +70,11 @@ function varargout = lens_paper(fname,aveBy)
             imstack=t;
         end
 
-
-
         % Make a new figure or return a plot handle as appropriate
         fig = mpqc.tools.returnFigureHandleForFile([fname,mfilename,sprintf('_ch%d',selectedChan)]);
         figHandles(kk) = fig;
 
         im_mu = mean(imstack,3);
-
 
         subplot(2,2,1)
 
@@ -93,7 +88,6 @@ function varargout = lens_paper(fname,aveBy)
         mpqc.tools.add_scale_axis_tick_labels(gca,micsPerPixelXY)
         title(sprintf('Mean lens paper image (Channel %d)', selectedChan))
 
-
         subplot(2,2,2)
         imagesc(imstack(:,:,1))
         axis equal tight
@@ -105,15 +99,12 @@ function varargout = lens_paper(fname,aveBy)
         mpqc.tools.add_scale_axis_tick_labels(gca,micsPerPixelXY)
         title(sprintf('Single frame (Channel %d)', selectedChan))
 
-
-
         subplot(2,2,3:4)
         hist(im_mu(:),1000)
         ax = gca;
         set(ax.XAxis,'Scale','Log')
         xlabel('Log mean pixel intensity')
         ylabel('#')
-
 
         % Optionally return key parameters as a structure
         if nargout>0
@@ -159,8 +150,6 @@ function varargout = lens_paper(fname,aveBy)
     if nargout>2
         varargout{3} = figHandles;
     end
-
-
 
 function colorScaleLim = getColorScaleLim(im,clip_prop)
     % return the maximum color value to plot such that we are not clipping

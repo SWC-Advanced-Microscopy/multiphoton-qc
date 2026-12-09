@@ -40,7 +40,7 @@ classdef ThorlabsPowerMeter < matlab.mixin.Copyable
     %
     %   Connecting 01:
     %   meter_list=mpqc.interfaces.ThorlabsPowerMeter;              % Initiate the meter_list
-    %   DeviceDescription=meter_list.listdevices;               	% List available device(s)
+    %   DeviceDescription=meter_list.listdevices;                   % List available device(s)
     %   test_meter=meter_list.connect(1);                           % Connect single/the first devices
     %
     %   Connecting 02:
@@ -602,11 +602,11 @@ classdef ThorlabsPowerMeter < matlab.mixin.Copyable
             if ~obj.isDeviceNetConnected
                 return
             end
-              obj.deviceNET.startDarkAdjust;
+            obj.deviceNET.startDarkAdjust;
+            [~,DarkState]=obj.deviceNET.getDarkAdjustState;
+            while DarkState
                 [~,DarkState]=obj.deviceNET.getDarkAdjustState;
-                while DarkState
-                    [~,DarkState]=obj.deviceNET.getDarkAdjustState;
-                end
+            end
         end
 
         function [DarkOffset_Voltage,DarkOffset_Voltage_Unit]=getDarkOffset(obj)
@@ -650,7 +650,7 @@ classdef ThorlabsPowerMeter < matlab.mixin.Copyable
                     success=true;
                 catch % DLLs did not load
                     error('Unable to load .NET assemblies')
-                 end
+                end
             else
                 fprintf(['\nFailed to load ThorLabs power meter DLL!\n', ...
                     'Can not find file %s\n\n', ...

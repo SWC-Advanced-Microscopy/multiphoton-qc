@@ -1,5 +1,5 @@
 function reportFileSaveLocation(saveDir,fileStem)
-	% Report where file is saved
+    % Report where file is saved
     %
     % Rob Campbell, SWC AMF
 

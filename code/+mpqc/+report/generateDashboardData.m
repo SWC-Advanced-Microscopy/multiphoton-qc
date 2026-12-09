@@ -56,7 +56,7 @@ pow = mpqc.longitudinal.power(data_dir);
 if isempty(pow)
     disp('No power data')
 else
-   % TO DO add in wavelength
+    % TO DO add in wavelength
     varNames = {'date','maxPower_mW','percentAt100mW'};
     dates = [pow.date{:}]';
     datesISO = cellstr(string(dates, "yyyy-MM-dd'T'HH:mm:ss"));

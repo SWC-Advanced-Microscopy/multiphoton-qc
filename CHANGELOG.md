@@ -1,8 +1,19 @@
 
 # MPQC Change-Log
 
-### 2026/08/11
- * `mpqc.plot.lens_paper` now supports multi-channel TIF images. Sumiya Kuroda.
+### 2026/12/09
+ * DEV: `mpqc.yaml` is now pure MATLAB (`ReadYaml`, `WriteYaml`, `private/resolveScalar`), taken from
+   BakingTray. This removes snakeyaml and the Java class path problems it caused. Anchors, aliases,
+   tags, and multiple documents are no longer supported. A missing file now gives a warning and an
+   empty structure. Rob Campbell.
+
+### 2026/09/15
+ * NEW FEATURE: `mpqc.record.MDFbackup` saves a timestamped copy of the ScanImage machine data file
+   into today's data directory. ScanImage writes a new MDF each time it opens with no backup, so
+   this protects against losing wiring settings after DAQ problems. Isabell Whiteley
+   [PR #152](https://github.com/SWC-Advanced-Microscopy/multiphoton-qc/pull/152).
+ * `mpqc.plot.lens_paper` now supports multi-channel TIF images. Sumiya Kuroda
+   [PR #149](https://github.com/SWC-Advanced-Microscopy/multiphoton-qc/pull/149).
 
 ### 2026/07/27
  * First write of the YAML file has the curly bracket format throughout, including for empty fields. 

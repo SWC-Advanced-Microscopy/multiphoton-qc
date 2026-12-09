@@ -47,7 +47,7 @@ ylabel('Power (mW)')
 hold off
 
 subplot(1,2,2)
- plot(mean(powerMeasurements.observedPower_mW,2), (powerMeasurements.SIpower_mW - mean(powerMeasurements.observedPower_mW,2)),...
- 'ok')%, 'MarkerFaceColor'), [1,1,1]*0.5,)
- xlabel('Observed Power (mW)')
+plot(mean(powerMeasurements.observedPower_mW,2), (powerMeasurements.SIpower_mW - mean(powerMeasurements.observedPower_mW,2)),...
+    'ok')%, 'MarkerFaceColor'), [1,1,1]*0.5,)
+xlabel('Observed Power (mW)')
 ylabel('SI\_Power - Observed\_Power (mW)')

@@ -57,8 +57,8 @@ function varargout = standard_light_source(dirToSearch)
         tGains = metadata.gains((metadata.gains>0));
         
         if isempty(tGains)
-             tGains = metadata.gains;
-             %continue
+            tGains = metadata.gains;
+            %continue
         end
         if ~isempty(tGains) && ~all(tGains==tGains(1))
             fprintf('Warning gains are not the same on all detectors:')
