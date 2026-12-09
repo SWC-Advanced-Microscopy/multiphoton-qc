@@ -43,14 +43,12 @@ function varargout = lens_paper(fname,aveBy)
     micsPerPixelXY = metadata.micsPerPixelXY;
     nChansSaved = length(metadata.channelSave);
 
-    % Trick to slice fullstack with multiple PMTs
-    nPMTs = length(metadata.gains);
-    savedPMTs = 1:min(nChansSaved,nPMTs);
+    figHandles = gobjects(1,nChansSaved);
 
-    figHandles = gobjects(1,length(savedPMTs));
-
-    for kk = 1:length(savedPMTs)
-        pmt = savedPMTs(kk);
+    % pmt is the position of a channel among the saved channels, which is how the stack is
+    % interleaved. selectedChan is the channel ID, which is how the header lists (gains,
+    % names, input ranges) are indexed. These differ if the saved channels are not 1,2,3...
+    for pmt = 1:nChansSaved
         selectedChan = metadata.channelSave(pmt);
 
         % select just this channel out of the interleaved stack
@@ -71,7 +69,7 @@ function varargout = lens_paper(fname,aveBy)
 
         % Make a new figure or return a plot handle as appropriate
         fig = mpqc.tools.returnFigureHandleForFile([fname,mfilename,sprintf('_ch%d',selectedChan)]);
-        figHandles(kk) = fig;
+        figHandles(pmt) = fig;
 
         im_mu = mean(imstack,3);
 
@@ -107,36 +105,36 @@ function varargout = lens_paper(fname,aveBy)
 
         % Optionally return key parameters as a structure
         if nargout>0
-            out(kk).laser_power_in_mw = mpqc.report.laser_power_from_fname(fname);
-            out(kk).laser_wavelength_in_nm = mpqc.report.laser_wavelength_from_fname(fname);
+            out(pmt).laser_power_in_mw = mpqc.report.laser_power_from_fname(fname);
+            out(pmt).laser_wavelength_in_nm = mpqc.report.laser_wavelength_from_fname(fname);
 
-            out(kk).PMT_gain_in_V = metadata.gains(pmt);
-            out(kk).input_range = metadata.channelsInputRanges{pmt};
-            out(kk).PMT_name = metadata.names{pmt};
-            out(kk).channel = selectedChan;
-            out(kk).nChans = length(savedPMTs);
-            out(kk).image_size = size(im_mu);
-            out(kk).averagFrames = aveBy;
+            out(pmt).PMT_gain_in_V = metadata.gains(selectedChan);
+            out(pmt).input_range = metadata.channelsInputRanges{selectedChan};
+            out(pmt).PMT_name = metadata.names{selectedChan};
+            out(pmt).channel = selectedChan;
+            out(pmt).nChans = nChansSaved;
+            out(pmt).image_size = size(im_mu);
+            out(pmt).averagFrames = aveBy;
         end
 
         if nargout>1
             [~,main_fname,ext] = fileparts(fname);
-            txt{kk} = sprintf(['%s (Channel %d)\nLens paper imaged at %d mW at %d nm. ', ...
+            txt{pmt} = sprintf(['%s (Channel %d)\nLens paper imaged at %d mW at %d nm. ', ...
                 'Using %s at %dV. Input range %d/%d V. Acquired at %d x %d at %d FPS. '...
                 ], ...
                 [main_fname,ext], ...
-                out(kk).channel, ...
-                out(kk).laser_power_in_mw, ...
-                out(kk).laser_wavelength_in_nm, ...
-                out(kk).PMT_name, ...
-                out(kk).PMT_gain_in_V, ...
-                out(kk).input_range, ...
+                out(pmt).channel, ...
+                out(pmt).laser_power_in_mw, ...
+                out(pmt).laser_wavelength_in_nm, ...
+                out(pmt).PMT_name, ...
+                out(pmt).PMT_gain_in_V, ...
+                out(pmt).input_range, ...
                 metadata.pixelsPerLine, ...
                 metadata.linesPerFrame, ...
                 round(metadata.scanFrameRate) );
         end
 
-    end % kk
+    end % pmt
 
     if nargout>0
         varargout{1} = out;
