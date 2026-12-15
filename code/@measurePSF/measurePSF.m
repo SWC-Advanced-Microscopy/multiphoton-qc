@@ -255,8 +255,18 @@ classdef measurePSF < handle
                     micsPerPixelXY = metadata.micsPerPixelXY;
                 end
 
-                % Get the folder in which the file is situated
-                obj.dataFolder = fileparts(which(obj.fname));
+                % Get the absolute path of the folder in which the file is situated.
+                % "which" returns empty for files not on the path (e.g. relative paths)
+                % so we use "dir", which always returns an absolute folder.
+                fileInfo = dir(obj.fname);
+                if ~isempty(fileInfo)
+                    obj.dataFolder = fileInfo(1).folder;
+                else
+                    obj.dataFolder = fileparts(which(obj.fname));
+                end
+                if isempty(obj.dataFolder)
+                    obj.dataFolder = pwd;
+                end
             else
                 % The "dataFolder" is otherwise the current directory
                 obj.dataFolder = pwd;
@@ -673,7 +683,8 @@ classdef measurePSF < handle
             saveas(obj.hFig, [fname,'.fig']) % Figure file to incorporate into a report
             obj.hFig.UserData = [];
 
-            fprintf('Saved image to: %s\n',fname)
+            fprintf('Saved PSF images to folder: %s\n', obj.dataFolder)
+            fprintf('  %s.pdf\n  %s.fig\n', im_name, im_name)
             obj.toggleUIelements('on')
             obj.hUserSelectedPlaneTitle.String = origString;
             obj.hUserSelectedPlaneTitle.FontSize = origFontSize;
