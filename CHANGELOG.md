@@ -1,6 +1,15 @@
 
 # MPQC Change-Log
 
+### 2026/12/15
+ * NEW FEATURE: `mpqc.analyse.compute_quantalsize` takes an optional `known_zero` input, the pixel
+   value at zero signal. When supplied, it is used as the zero level when converting to photons, in
+   place of the X-intercept of the fit. The fit intercept is then the detector noise floor, returned
+   as `noise_floor_var` and `noise_floor_photons`. This matters for noisy detectors such as SiPMs,
+   where the X-intercept falls below the true zero and photon counts are inflated.
+   `mpqc.analyse.get_quantalsize_from_file` passes the ScanImage channel offset as `known_zero`, or
+   zero if the offset was subtracted at acquisition. Rob Campbell.
+
 ### 2026/12/09
  * DEV: `mpqc.yaml` is now pure MATLAB (`ReadYaml`, `WriteYaml`, `private/resolveScalar`), taken from
    BakingTray. This removes snakeyaml and the Java class path problems it caused. Anchors, aliases,
