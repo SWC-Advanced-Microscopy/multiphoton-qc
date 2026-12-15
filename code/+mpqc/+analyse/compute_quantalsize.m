@@ -1,7 +1,7 @@
-function [result,dataForFit] = compute_quantalsize(frames, count_weight_gamma, min_count_proportion)
+function [result,dataForFit] = compute_quantalsize(frames, count_weight_gamma, min_count_proportion, known_zero)
     % Compute photon quantal_size
     %
-    % function result = mpqc.analyse.compute_quantalsize(frames, count_weight_gamma, min_count_proportion)
+    % function result = mpqc.analyse.compute_quantalsize(frames, count_weight_gamma, min_count_proportion, known_zero)
     %
     % Purpose
     % Compute the number of photons per pixel (the quantal size or system sensitivity) from
@@ -36,6 +36,14 @@ function [result,dataForFit] = compute_quantalsize(frames, count_weight_gamma, m
     %     used for the fit will never be less than 7% of the maximum value used. If you see
     %     a peculiar shape in the distribution for low values with plotPhotonFit and this is
     %     throwing off the fit, you can increase the magnitude of this parameter.
+    %  known_zero: The pixel value corresponding to zero signal, in the same units as
+    %     "frames". e.g. the ScanImage channel offset if this was not subtracted. If
+    %     supplied, the fit is unchanged but this value is used as the zero level when
+    %     converting to photons. The fit intercept is then interpreted as the noise floor
+    %     (e.g. dark counts and amplifier noise). If empty or missing, the zero level is
+    %     the X-intercept of the fit (the original behaviour). This is only correct if the
+    %     detector adds no noise of its own. With a noisy detector, such as a SiPM, the
+    %     X-intercept falls below the true zero and photon counts are inflated.
     %
     %
     % Outputs
@@ -45,7 +53,12 @@ function [result,dataForFit] = compute_quantalsize(frames, count_weight_gamma, m
     %         - max_intensity: Maximum intensity used.
     %         - variance: Variances at intensity levels.
     %         - quantal_size: Sensitivity.
-    %         - zero_level: X-intercept.
+    %         - zero_level: The zero level. Either the X-intercept or the supplied known_zero.
+    %                       NOTE: relative to image_min_pixel_value, not in raw units.
+    %         - zero_source: 'x-intercept' or 'known_zero'
+    %         - noise_floor_var: Variance at the zero level (ADU^2). Close to zero if the zero
+    %                       level is the X-intercept. Negative values indicate a curved fit.
+    %         - noise_floor_photons: Noise floor in photons (RMS).
     %         - mean_photons_per_pixel: The mean number of photons pixel in "frames"
     %         - median_photons_per_pixel: The mean number of photons pixel in "frames"
     %
@@ -58,7 +71,7 @@ function [result,dataForFit] = compute_quantalsize(frames, count_weight_gamma, m
     %  "Frames" is likely going to be int16 or possibly uint16. Once converted to photons
     %  the numbers will all be >=0 and likely very small. Data can therefore be converted
     %  to uint8. Note that to convert to photons we first subtract the zero (the X axis
-    %  intercept) then divide by the quantal size.
+    %  intercept or known_zero) then divide by the quantal size.
     %
     %  >> frames = mpqc.tools.scanImage_stackLoad(fname);
     %  % We acquired two channels and so to analyse channel 2 we do:
@@ -88,6 +101,10 @@ function [result,dataForFit] = compute_quantalsize(frames, count_weight_gamma, m
 
     if nargin<3 || isempty(min_count_proportion)
         min_count_proportion = 0.05;
+    end
+
+    if nargin<4
+        known_zero = [];
     end
 
     assert(ndims(frames) == 3, 'Input variable "frames" must have three dimensions.')
@@ -188,7 +205,19 @@ function [result,dataForFit] = compute_quantalsize(frames, count_weight_gamma, m
 
 
     quantal_size = coefs(2);
-    zero_level = -coefs(1) / quantal_size;
+
+    % The zero level is either the X-intercept or the known zero supplied by the user.
+    % In the latter case, the variance at the zero level is the noise floor of the detector.
+    if isempty(known_zero)
+        zero_level = -coefs(1) / quantal_size;
+        zero_source = 'x-intercept';
+    else
+        zero_level = known_zero - min_pix_val; % Frames had the min value subtracted
+        zero_source = 'known_zero';
+    end
+
+    noise_floor_var = coefs(1) + quantal_size * zero_level;
+    noise_floor_photons = sqrt(max(noise_floor_var,0)) / quantal_size;
 
     % Some of the fields can be filled in by other routines. The "user" field is
     % a catch-all to put whatever the user wants
@@ -203,6 +232,9 @@ function [result,dataForFit] = compute_quantalsize(frames, count_weight_gamma, m
         'variance', variance, ...
         'quantal_size', quantal_size, ...
         'zero_level', zero_level, ...
+        'zero_source', zero_source, ...
+        'noise_floor_var', noise_floor_var, ...
+        'noise_floor_photons', noise_floor_photons, ...
         'mean_photons_per_pixel', mean(single(frames(:)-zero_level)/quantal_size), ...
         'median_photons_per_pixel', median(single(frames(:)-zero_level)/quantal_size), ...
         'image_min_pixel_value', min_pix_val,...

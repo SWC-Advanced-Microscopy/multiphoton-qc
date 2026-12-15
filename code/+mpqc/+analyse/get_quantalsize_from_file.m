@@ -5,9 +5,10 @@ function [OUT,data] = get_quantalsize_quantalsize_from_file(fname,count_weight_g
 %
 % Purpose
 % Processes a file (likely a lens paper file) to extract the quantal size and associated
-% statistics from each recorded channel. If the channel with the structured target has
-% standard source data at the same gain, these are loaded and converted to a mean photon
-% count. The result is printed at the CLI and added to the output structure.
+% statistics from each recorded channel. The ScanImage channel offset is used as the zero
+% level (see known_zero in mpqc.analyse.compute_quantalsize). If the channel with the
+% structured target has standard source data at the same gain, these are loaded and
+% converted to a mean photon count. The result is printed at the CLI and added to the output structure.
 %
 %
 % Inputs
@@ -59,8 +60,18 @@ end
 for ii=1:nChans
     % Run the analysis
     tChan = im(:,:,ii:nChans:end);
+
+    % The ScanImage offset is the pixel value at zero signal. It is zero if the offset
+    % was subtracted at acquisition time.
+    physChan = metadata.channelSave(ii);
+    if metadata.channelSubtractOffset(physChan)
+        known_zero = 0;
+    else
+        known_zero = metadata.channelOffset(physChan);
+    end
+
     try
-        [OUT(ii),data(ii)] = mpqc.analyse.compute_quantalsize(tChan,count_weight_gamma);
+        [OUT(ii),data(ii)] = mpqc.analyse.compute_quantalsize(tChan,count_weight_gamma,[],known_zero);
     catch ME
         fprintf('Analysis of channel %d failed\n', ii)
         disp(ME.message)
