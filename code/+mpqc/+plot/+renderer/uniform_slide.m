@@ -16,7 +16,7 @@ function uniform_slide(im,micsPerPixelXY,hFig,varargin)
     %
     % Inputs [required]
     % im - 2D image of the uniform slide (frames already averaged). Need not be square.
-    %      NaNs indicate gaps between ROIs, in which case roiBoxes must be supplied.
+    %      NaNs indicate areas with no data, such as gaps between ROIs.
     % micsPerPixelXY - number of microns per pixel in X/Y.
     % hFig - handle of the figure to draw into.
     %
@@ -27,9 +27,8 @@ function uniform_slide(im,micsPerPixelXY,hFig,varargin)
     %              If 'scanner', the lines run through the centre parallel with the scan axes.
     %              This is the default. If 'diagonal' they run from the image corners, which are the
     %              darkest parts of the field of view.
-    % roiBoxes - n by 4 matrix of ROI borders. Each row is [x,y,width,height] in pixels. The
-    %            borders are overlaid and each ROI is smoothed separately. Empty by default.
-    %            See mpqc.tools.stitchROIs
+    % roiBoxes - n by 4 matrix of ROI borders to overlay. Each row is [x,y,width,height] in
+    %            pixels. Empty by default. See mpqc.tools.stitchROIs
     %
     % Outputs
     % none
@@ -61,24 +60,22 @@ function uniform_slide(im,micsPerPixelXY,hFig,varargin)
     plotData = double(im);
     [nRows,nCols] = size(plotData);
 
+    % Fill areas with no data from the nearest pixel so they do not disrupt the filtering
     noData = isnan(plotData);
+    if any(noData(:))
+        [~,nearestInd] = bwdist(~noData);
+        plotData = plotData(nearestInd);
+    end
 
     % Smooth it a bit before plotting. Contours and cross sections are further
-    % smoothed on top of this (see below). ROIs are smoothed separately so that pixels are
-    % not mixed across ROI borders or with gaps. Without ROIs, the whole image is smoothed.
-    smoothBoxes = roiBoxes;
-    if isempty(smoothBoxes)
-        smoothBoxes = [0.5,0.5,nCols,nRows];
-    end
+    % smoothed on top of this (see below).
+    % The imresize along rows removes artifacts caused by amplifier ringing
+    plotData = imresize(plotData,[round(size(plotData,1)*0.75), size(plotData,2)]);
+    plotData = imresize(plotData,size(im));
+    fSize=round(min(nRows,nCols)/10);
+    plotData = medfilt2(plotData,[fSize,fSize],'symmetric'); %filter heavily
 
-    fSize = round(min(nRows,nCols)/10);
-    rawData = plotData;
-    plotData = nan(nRows,nCols);
-    for ii=1:size(smoothBoxes,1)
-        cols = smoothBoxes(ii,1) + 0.5 + (0:smoothBoxes(ii,3)-1);
-        rows = smoothBoxes(ii,2) + 0.5 + (0:smoothBoxes(ii,4)-1);
-        plotData(rows,cols) = smoothImage(rawData(rows,cols),fSize);
-    end
+    plotData(noData) = nan;
 
     % Normalise (any offset in the data is removed here)
     plotData = plotData-min(plotData(:));
@@ -221,17 +218,3 @@ function uniform_slide(im,micsPerPixelXY,hFig,varargin)
         hFig.Position(3) = hFig.Position(4)*2.3;
         setappdata(hFig,'mpqc_renderer_uniform_slide_sized',true)
     end
-end
-
-
-function im = smoothImage(im,fSize)
-    % Heavily smooth an image using a median filter fSize pixels wide
-    imSize = size(im);
-
-    % The imresize along rows removes artifacts caused by amplifier ringing
-    im = imresize(im,[round(imSize(1)*0.75), imSize(2)]);
-    im = imresize(im,imSize);
-
-    fSize = max(1,min([fSize,imSize])); % The filter can not be larger than the image
-    im = medfilt2(im,[fSize,fSize],'symmetric');
-end
