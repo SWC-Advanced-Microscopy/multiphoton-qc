@@ -141,6 +141,13 @@ classdef silinker < handle
                     break
                 end
                 pause(0.5)
+
+                % On ScanImage 2023.1 There is a known issue that SI misses the last frame.
+                % Here we ask it to process any waiting frames.
+                hScan2D = obj.hSI.hScan2D;
+                if isa(hScan2D,'scanimage.components.scan2d.RggScan') && ~hScan2D.hAcq.acqModeIsLinear
+                    hScan2D.hAcq.stripeAcquiredCallback;
+                end
             end % while
         end % acquireAndWait
 
