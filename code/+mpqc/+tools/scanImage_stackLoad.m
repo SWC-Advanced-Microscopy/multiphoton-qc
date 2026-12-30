@@ -17,7 +17,9 @@ function [imStack,metadata] = scanImage_stackLoad(fileName,subtractOffset)
 %
 % Outputs
 % imStack - 3D stack
-% metadata - useful metadata from scanimage header. Adds micsPerPixelXY.
+% metadata - useful metadata from scanimage header. Adds micsPerPixelXY. For multi-ROI
+%            data also adds "rois" (see sibridge.readTifRois), and micsPerPixelXY is that
+%            of the first ROI along X.
 %
 % Example
 % [imS,metadata] = mpqc.tools.scanImageStackLoad('Bead_*.tif')
@@ -51,8 +53,19 @@ function [imStack,metadata] = scanImage_stackLoad(fileName,subtractOffset)
     end
 
     % Calculate the FOV and add this to the meta-data
-    fov=diff(metadata.imagingFovUm(1:2));
-    metadata.micsPerPixelXY = fov/metadata.linesPerFrame;
+    if isfield(metadata,'mroiEnable') && metadata.mroiEnable
+        % imagingFovUm is empty and linesPerFrame is not meaningful for multi-ROI data
+        metadata.rois = sibridge.readTifRois(fileName);
+        if isempty(metadata.rois)
+            error('mpqc:scanImage_stackLoad:noROIs', ...
+                '%s is a multi-ROI image but contains no ROI data.', fileName)
+        end
+        metadata.micsPerPixelXY = metadata.objectiveResolution * ...
+            metadata.rois(1).sizeXY(1) / metadata.rois(1).pixelResolutionXY(1);
+    else
+        fov=diff(metadata.imagingFovUm(1:2));
+        metadata.micsPerPixelXY = fov/metadata.linesPerFrame;
+    end
 
 
     if subtractOffset == false

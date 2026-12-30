@@ -10,13 +10,19 @@ function uniform_slide(fname,varargin)
     % Loads data from disk and hands off plotting to mpqc.plot.renderer.uniform_slide,
     % which is shared with the live view (mpqc.interfaces.UniformSlideLive).
     %
+    % Multi-ROI (mROI) images are detected automatically. The ROIs are placed at their
+    % recorded positions and plotted as one image, normalised together, with ROI borders
+    % shown as dashed lines. Distances are with respect to the centre of the area covered
+    % by the ROIs, which is not the optical axis if the ROIs are not centred on it.
+    %
     % Inputs [required]
     % fname - relative or absolute path to image stack. Brings up a file
     %     picker GUI if no path is supplied.
     %
     % Inputs [optional]
     % overlayZoom - Vector indicating which zoom values to overlay as boxes.
-    %               A reasonable selection chosen by default.
+    %               A reasonable selection chosen by default. For mROI images the default
+    %               is no boxes.
     % crossSections - Which directions the image cross-sections should run. 'diagonal' or 'scanner'.
     %              If 'scanner', the lines run through the centre parallel with the scan axes.
     %              This is the default. If 'diagonal' they run from the image corners, which are the
@@ -53,5 +59,17 @@ function uniform_slide(fname,varargin)
 
     % Average all frames and render (the offset has already been subtracted
     % when the data are loaded)
-    mpqc.plot.renderer.uniform_slide(mean(imstack,3), ...
-                metadata.micsPerPixelXY, fig, varargin{:});
+    im = mean(imstack,3);
+    micsPerPixelXY = metadata.micsPerPixelXY;
+    mROIargs = {};
+
+    if isfield(metadata,'rois')
+        % The plotted data are heavily smoothed, so 512 pixels is ample and keeps
+        % the filtering fast.
+        [im,micsPerPixelXY,roiBoxes] = mpqc.tools.stitchROIs(im, metadata.rois, ...
+                                            metadata.objectiveResolution, 512);
+        mROIargs = {'roiBoxes', roiBoxes, 'overlayZoom', []};
+    end
+
+    % User arguments come last so they override the mROI defaults
+    mpqc.plot.renderer.uniform_slide(im, micsPerPixelXY, fig, mROIargs{:}, varargin{:});
