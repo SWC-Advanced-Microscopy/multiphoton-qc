@@ -1,6 +1,9 @@
 
 # MPQC Change-Log
 
+### 2026/12/30
+ * NEW FEATURE: `mpqc.plot.uniform_slide` supports ScanImage multi-ROI (mROI) images. Sumiya Kuroda
+
 ### 2026/12/15
  * NEW FEATURE: `mpqc.analyse.compute_quantalsize` takes an optional `known_zero` input, the pixel
    value at zero signal. When supplied, it is used as the zero level when converting to photons, in

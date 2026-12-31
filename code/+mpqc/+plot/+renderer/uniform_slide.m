@@ -15,7 +15,8 @@ function uniform_slide(im,micsPerPixelXY,hFig,varargin)
     % figure is drawn to without stealing focus.
     %
     % Inputs [required]
-    % im - 2D image of the uniform slide (frames already averaged).
+    % im - 2D image of the uniform slide (frames already averaged). Need not be square.
+    %      NaNs indicate areas with no data, such as gaps between ROIs.
     % micsPerPixelXY - number of microns per pixel in X/Y.
     % hFig - handle of the figure to draw into.
     %
@@ -26,6 +27,8 @@ function uniform_slide(im,micsPerPixelXY,hFig,varargin)
     %              If 'scanner', the lines run through the centre parallel with the scan axes.
     %              This is the default. If 'diagonal' they run from the image corners, which are the
     %              darkest parts of the field of view.
+    % roiBoxes - n by 4 matrix of ROI borders to overlay. Each row is [x,y,width,height] in
+    %            pixels. Empty by default. See mpqc.tools.stitchROIs
     %
     % Outputs
     % none
@@ -41,10 +44,12 @@ function uniform_slide(im,micsPerPixelXY,hFig,varargin)
     params.CaseSensitive = false;
     params.addParamValue('overlayZoom', [1.2,2,4], @(x) isnumeric(x) && isscalar(x) || isvector(x) || isempty(x));
     params.addParamValue('crossSections', 'scanner', @(x) isstr(x) && (strcmpi(x,'scanner') || strcmpi(x,'diagonal')));
+    params.addParamValue('roiBoxes', [], @(x) isnumeric(x) && (isempty(x) || size(x,2)==4));
     params.parse(varargin{:});
 
     overlayZoom = params.Results.overlayZoom;
     crossSections = params.Results.crossSections;
+    roiBoxes = params.Results.roiBoxes;
 
 
     % Make the target figure current without stealing focus, then wipe it
@@ -53,14 +58,24 @@ function uniform_slide(im,micsPerPixelXY,hFig,varargin)
 
     subplot(1,2,1)
     plotData = double(im);
+    [nRows,nCols] = size(plotData);
+
+    % Fill areas with no data from the nearest pixel so they do not disrupt the filtering
+    noData = isnan(plotData);
+    if any(noData(:))
+        [~,nearestInd] = bwdist(~noData);
+        plotData = plotData(nearestInd);
+    end
 
     % Smooth it a bit before plotting. Contours and cross sections are further
     % smoothed on top of this (see below).
     % The imresize along rows removes artifacts caused by amplifier ringing
     plotData = imresize(plotData,[round(size(plotData,1)*0.75), size(plotData,2)]);
     plotData = imresize(plotData,size(im));
-    fSize=round(size(plotData,1)/10);
+    fSize=round(min(nRows,nCols)/10);
     plotData = medfilt2(plotData,[fSize,fSize],'symmetric'); %filter heavily
+
+    plotData(noData) = nan;
 
     % Normalise (any offset in the data is removed here)
     plotData = plotData-min(plotData(:));
@@ -68,7 +83,11 @@ function uniform_slide(im,micsPerPixelXY,hFig,varargin)
 
 
 
-    imagesc(plotData)
+    hIm = imagesc(plotData);
+    if any(noData(:))
+        hIm.AlphaData = ~noData;
+        set(gca,'Color',[0.3,0.3,0.5]) % So missing data do not look like dark data
+    end
     axis equal tight
     colormap gray
 
@@ -84,11 +103,16 @@ function uniform_slide(im,micsPerPixelXY,hFig,varargin)
     % Add diagonal lines which we will use later to associate with the next plot
     switch crossSections
         case 'diagonal'
-            plot([1,size(plotData,1)], [1,size(plotData,2)], '-r', 'linewidth',2)
-            plot([1,size(plotData,1)], [size(plotData,2),1], '-c', 'linewidth',2)
+            plot([1,nCols], [1,nRows], '-r', 'linewidth',2)
+            plot([1,nCols], [nRows,1], '-c', 'linewidth',2)
         case 'scanner'
-            plot([1,size(plotData,1)], [size(plotData,2)/2,size(plotData,2)/2], '-r', 'linewidth',2) %Y
-            plot([size(plotData,2)/2,size(plotData,2)/2], [1,size(plotData,1)], '-c', 'linewidth',2) %X
+            plot([1,nCols], [nRows/2,nRows/2], '-r', 'linewidth',2) %Y
+            plot([nCols/2,nCols/2], [1,nRows], '-c', 'linewidth',2) %X
+    end
+
+    % Show the borders of the ROIs in multi-ROI data
+    for ii=1:size(roiBoxes,1)
+        rectangle('Position', roiBoxes(ii,:), 'EdgeColor', [1,0.6,0], 'LineStyle', '--')
     end
 
 
@@ -99,12 +123,11 @@ function uniform_slide(im,micsPerPixelXY,hFig,varargin)
         zoom_cols = parula(length(overlayZoom));
 
         for ii=1:length(overlayZoom)
-            L=length(im);
-            newSize = L/overlayZoom(ii);
-            offset = (L-newSize)/2;
-            r(ii) = rectangle('Position', [offset,offset,newSize,newSize], ...
+            newSize = [nCols,nRows]/overlayZoom(ii);
+            offset = ([nCols,nRows]-newSize)/2;
+            r(ii) = rectangle('Position', [offset,newSize], ...
                                 'EdgeColor', zoom_cols(ii,:));
-            text_zoom(ii) = text(offset+1,offset+4, ...
+            text_zoom(ii) = text(offset(1)+1,offset(2)+4, ...
                             sprintf('Zoom %0.1f', overlayZoom(ii)), ...
                             'Color', zoom_cols(ii,:), ...
                             'FontSize',12, ...
@@ -122,10 +145,13 @@ function uniform_slide(im,micsPerPixelXY,hFig,varargin)
 
     switch crossSections
         case 'diagonal'
-            micsPerDataPoint = sqrt(2*micsPerPixelXY^2);
+            % Step along the longer side so that no pixels are skipped
+            nPoints = max(nRows,nCols);
+            rowInd = round(linspace(1,nRows,nPoints));
+            colInd = round(linspace(1,nCols,nPoints));
+            micsPerDataPoint = micsPerPixelXY * hypot(nRows-1,nCols-1)/(nPoints-1);
 
-            f_diag = eye(length(plotData));
-            yData = plotData(find(f_diag));
+            yData = plotData(sub2ind([nRows,nCols],rowInd,colInd));
             xData = (1:length(yData)) * micsPerDataPoint;
             xData = xData - mean(xData);
 
@@ -133,29 +159,33 @@ function uniform_slide(im,micsPerPixelXY,hFig,varargin)
 
             hold on
 
-            yData = plotData(find(rot90(f_diag)));
+            yData = plotData(sub2ind([nRows,nCols],fliplr(rowInd),colInd));
 
             hXsection2 = plot(xData,yData,'-c','linewidth',2);
 
         case 'scanner'
             micsPerDataPoint = micsPerPixelXY;
 
-            xSectionX = plotData(:, round(size(plotData,2)/2));
-            xSectionY = plotData(round(size(plotData,2)/2),:);
+            xSectionX = plotData(:, round(nCols/2));
+            xSectionY = plotData(round(nRows/2),:);
 
             xData = (1:length(xSectionY)) * micsPerDataPoint;
             xData = xData - mean(xData);
             hXsection1 = plot(xData,xSectionY,'-r','linewidth',2);
             hold on
-            hXsection2 = plot(xData,xSectionX,'-c','linewidth',2);
+            xDataX = (1:length(xSectionX)) * micsPerDataPoint;
+            xDataX = xDataX - mean(xDataX);
+            hXsection2 = plot(xDataX,xSectionX,'-c','linewidth',2);
     end
 
 
-    xlim([xData(1),xData(end)])
+    % The cross-sections have different lengths if the image is not square
+    xLimits = max(abs([hXsection1.XData,hXsection2.XData])) * [-1,1];
+    xlim(xLimits)
     ylim([0,1])
 
     % Add tick labels
-    xticks = round(linspace(xData(1)+0.5,xData(end)-0.5,5));
+    xticks = round(linspace(xLimits(1)+0.5,xLimits(2)-0.5,5));
     set(gca, 'Xtick', xticks)
     grid on
 
